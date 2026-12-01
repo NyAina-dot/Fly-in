@@ -17,11 +17,21 @@ class MapParser:
             return file.read()
 
     def parse_map(self, data: str) -> None:
+        has_instruction = False
+
         for line_number, line in enumerate(data.splitlines(), start=1):
             line = line.strip()
 
             if not line or line.startswith("#"):
                 continue
+
+            if not has_instruction:
+                has_instruction = True
+                if not line.startswith("nb_drones:"):
+                    raise ValueError(
+                        f"Line {line_number}: nb_drones must be "
+                        "the first instruction"
+                    )
 
             if line.startswith("nb_drones:"):
                 self.parse_nb_drones(line, line_number)
@@ -35,6 +45,15 @@ class MapParser:
                 self.parse_connection(line, line_number)
             else:
                 raise ValueError(f"Line {line_number}: unknown instruction")
+
+        if not has_instruction:
+            raise ValueError("Missing nb_drones")
+
+        if self.start_hub is None:
+            raise ValueError("Missing start_hub")
+
+        if self.end_hub is None:
+            raise ValueError("Missing end_hub")
 
     def parse_nb_drones(
         self,
