@@ -3,13 +3,13 @@ class Zone:
         self,
         name: str,
         coord: tuple[int, int],
-        colour: str,
+        color: str,
         capacity: int,
         zone_type: str = "normal",
     ):
         self.name = name
         self.coord = coord
-        self.colour = colour
+        self.color = color
         self.capacity = capacity
         self.zone_type = zone_type
 
