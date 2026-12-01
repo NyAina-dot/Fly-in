@@ -5,11 +5,12 @@ class MapParser:
     def __init__(
         self,
         file_path: str,
-    ):
+    ) -> None:
         self.file_path = file_path
         self.nb_drones: int | None = None
         self.start_hub: Zone | None = None
         self.end_hub: Zone | None = None
+        self.zones: dict[str, Zone] = {}
 
     def load_map_file(self) -> str:
         with open(self.file_path, "r", encoding="utf-8") as file:
@@ -91,7 +92,7 @@ class MapParser:
 
         name, x_str, y_str = parts[:3]
 
-        if not name or "-" in name:
+        if "-" in name:
             raise ValueError(f"Line {line_number}: invalid zone name")
 
         try:
@@ -106,6 +107,37 @@ class MapParser:
 
         metadata_dict = self._parse_zone_metadata(metadata, line_number, zone_type)
 
+        color = metadata_dict["color"]
+        capacity = metadata_dict["max_drones"]
+        zone_metadata_type = metadata_dict["zone"]
+
+        if not isinstance(color, str):
+            raise ValueError(f"Line {line_number}: invalid color")
+
+        if not isinstance(capacity, int):
+            raise ValueError(f"Line {line_number}: invalid max_drones")
+
+        if not isinstance(zone_metadata_type, str):
+            raise ValueError(f"Line {line_number}: invalid zone type")
+
+        if name in self.zones:
+            raise ValueError(
+                f"Line {line_number}: duplicate zone name '{name}'"
+            )
+
+        zone = Zone(
+            name=name,
+            coord=(x, y),
+            color=color,
+            capacity=capacity,
+            zone_type=zone_metadata_type
+        )
+        if zone_type == "start":
+            self.start_hub = zone
+        elif zone_type == "end":
+            self.end_hub = zone
+
+        self.zones[name] = zone
 
     def parse_connection(
         self,
