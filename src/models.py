@@ -6,7 +6,7 @@ class Zone:
         color: str,
         capacity: int,
         zone_type: str = "normal",
-    ):
+    ) -> None:
         self.name = name
         self.coord = coord
         self.color = color
@@ -19,6 +19,6 @@ class Connection:
         self,
         connected_zones: tuple[Zone, Zone],
         capacity: int
-    ):
+    ) -> None:
         self.connected_zones = connected_zones
         self.capacity = capacity
