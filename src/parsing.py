@@ -11,6 +11,7 @@ class MapParser:
         self.start_hub: Zone | None = None
         self.end_hub: Zone | None = None
         self.zones: dict[str, Zone] = {}
+        self.connections: list[Connection] = []
 
     def load_map_file(self) -> str:
         with open(self.file_path, "r", encoding="utf-8") as file:
@@ -124,7 +125,9 @@ class MapParser:
 
         metadata = parts[3] if len(parts) == 4 else None
 
-        metadata_dict = self._parse_zone_metadata(metadata, line_number, zone_type)
+        metadata_dict = self._parse_zone_metadata(
+            metadata, line_number, zone_type
+        )
 
         color = metadata_dict["color"]
         capacity = metadata_dict["max_drones"]
@@ -163,7 +166,73 @@ class MapParser:
         line: str,
         line_number: int
     ) -> None:
-        pass
+        if self.nb_drones is None:
+            raise ValueError(
+                f"Line {line_number}: Missing nb_drones instruction"
+            )
+
+        content = line.partition(":")[2].strip()
+        parts = content.split()
+
+        if not parts or parts[0].startswith("["):
+            raise ValueError(
+                f"Line {line_number}: "
+                "connection must contain two zone names separated by '-'"
+            )
+
+        if len(parts) > 2:
+            raise ValueError(
+                f"Line {line_number}: invalid connection format"
+            )
+
+        zone_names = parts[0].split("-")
+
+        if len(zone_names) != 2 or not all(zone_names):
+            raise ValueError(
+                f"Line {line_number}: "
+                "connection must contain two zone names separated by '-'"
+            )
+
+        zone1_name, zone2_name = zone_names
+
+        if zone1_name not in self.zones:
+            raise ValueError(
+                f"Line {line_number}: unknown zone '{zone1_name}'"
+            )
+
+        if zone2_name not in self.zones:
+            raise ValueError(
+                f"Line {line_number}: unknown zone '{zone2_name}'"
+            )
+
+        if zone1_name == zone2_name:
+            raise ValueError(
+                f"Line {line_number}: a zone cannot connect to itself"
+            )
+
+        metadata = parts[1] if len(parts) == 2 else None
+
+        for connection in self.connections:
+            if (
+                (connection.connected_zones[0].name == zone1_name and
+                 connection.connected_zones[1].name == zone2_name) or
+                (connection.connected_zones[0].name == zone2_name and
+                 connection.connected_zones[1].name == zone1_name)
+            ):
+                raise ValueError(
+                    f"Line {line_number}: duplicate connection "
+                    f"between '{zone1_name}' and '{zone2_name}'"
+                )
+
+        zone1 = self.zones[zone1_name]
+        zone2 = self.zones[zone2_name]
+
+        self.connections.append(
+            Connection(
+                (zone1, zone2),
+                self._parse_connection_metadata(metadata, line_number)
+            )
+        )
 
     def _parse_zone_metadata(
         self,
@@ -190,13 +259,18 @@ class MapParser:
         metadata_str = metadata[1:-1].strip()
         metadata_parts = metadata_str.split()
 
+        if not metadata_parts:
+            raise ValueError(
+                f"Line {line_number}: empty zone metadata"
+            )
+
         for data in metadata_parts:
-            if "=" not in data:
+            if data.count("=") != 1:
                 raise ValueError(
                     f"Line {line_number}: invalid metadata format"
                 )
 
-            key, separator, value = data.partition("=")
+            key, _, value = data.partition("=")
 
             if not key or not value:
                 raise ValueError(
@@ -247,3 +321,54 @@ class MapParser:
                 metadata_dict[key] = value
 
         return metadata_dict
+
+    def _parse_connection_metadata(
+        self,
+        metadata: str | None,
+        line_number: int
+    ) -> int:
+
+        if metadata is None:
+            return 1
+
+        if not metadata.startswith("[") or not metadata.endswith("]"):
+            raise ValueError(
+                f"Line {line_number}: metadata must be enclosed in brackets"
+            )
+
+        metadata_str = metadata[1:-1].strip()
+        metadata_parts = metadata_str.split()
+
+        if len(metadata_parts) != 1:
+            raise ValueError(
+                f"Line {line_number}: "
+                "connection metadata must contain only max_link_capacity"
+            )
+
+        data = metadata_parts[0]
+
+        if "=" not in data:
+            raise ValueError(
+                f"Line {line_number}: invalid connection metadata format"
+            )
+
+        key, _, value = data.partition("=")
+
+        if key != "max_link_capacity":
+            raise ValueError(
+                f"Line {line_number}: unknown connection metadata key '{key}'"
+            )
+
+        if not value.isascii() or not value.isdigit():
+            raise ValueError(
+                f"Line {line_number}: max_link_capacity must be a positive integer"
+            )
+
+        max_link_capacity = int(value)
+
+        if max_link_capacity <= 0:
+            raise ValueError(
+                f"Line {line_number}: max_link_capacity must be greater than zero"
+            )
+
+        return max_link_capacity
