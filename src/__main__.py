@@ -4,7 +4,7 @@ from .parsing import MapParser
 
 if __name__ == "__main__":
     try:
-        map_path = "maps/easy/01_linear_path.txt"
+        map_path = "maps/hard/01_maze_nightmare.txt"
         parser = MapParser(map_path)
         map_data = parser.load_map_file()
         parser.parse_map(map_data)

@@ -104,6 +104,7 @@ class MapParser:
 
         metadata = parts[3] if len(parts) == 4 else None
 
+        metadata_dict = self._parse_zone_metadata(metadata, line_number, zone_type)
 
 
     def parse_connection(
@@ -113,11 +114,85 @@ class MapParser:
     ) -> None:
         pass
 
-    @staticmethod
-    def _parse_metadata(
+    def _parse_zone_metadata(
         self,
         metadata: str | None,
         line_number: int,
         zone_type: str
     ) -> dict[str, str | int]:
-        pass
+
+        metadata_dict: dict[str, str | int] = {
+            "zone": "normal",
+            "color": "none",
+            "max_drones": 1
+        }
+        is_seen: set[str] = set()
+
+        if metadata is None:
+            return metadata_dict
+
+        if not metadata.startswith("[") or not metadata.endswith("]"):
+            raise ValueError(
+                f"Line {line_number}: metadata must be enclosed in brackets"
+            )
+
+        metadata_str = metadata[1:-1].strip()
+        metadata_parts = metadata_str.split()
+
+        for data in metadata_parts:
+            if "=" not in data:
+                raise ValueError(
+                    f"Line {line_number}: invalid metadata format"
+                )
+
+            key, separator, value = data.partition("=")
+
+            if not key or not value:
+                raise ValueError(
+                    f"Line {line_number}: invalid metadata format"
+                )
+
+            if key not in ("zone", "color", "max_drones"):
+                raise ValueError(
+                    f"Line {line_number}: unknown metadata key '{key}'"
+                )
+
+            if key in is_seen:
+                raise ValueError(
+                    f"Line {line_number}: duplicate metadata key '{key}'"
+                )
+
+            is_seen.add(key)
+
+            if key == "max_drones":
+                if zone_type in ("start", "end"):
+                    continue
+
+                if not value.isascii() or not value.isdigit():
+                    raise ValueError(
+                        f"Line {line_number}: max_drones must be a positive integer"
+                    )
+
+                max_drones = int(value)
+
+                if max_drones <= 0:
+                    raise ValueError(
+                        f"Line {line_number}: max_drones must be greater than zero"
+                    )
+
+                metadata_dict[key] = max_drones
+
+            elif key == "zone":
+                if value not in (
+                    "normal", "blocked", "restricted", "priority"
+                ):
+                    raise ValueError(
+                        f"Line {line_number}: invalid zone type '{value}'"
+                    )
+
+                metadata_dict[key] = value
+
+            elif key == "color":
+                metadata_dict[key] = value
+
+        return metadata_dict
