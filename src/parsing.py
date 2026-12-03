@@ -227,12 +227,14 @@ class MapParser:
         zone1 = self.zones[zone1_name]
         zone2 = self.zones[zone2_name]
 
-        self.connections.append(
-            Connection(
-                (zone1, zone2),
-                self._parse_connection_metadata(metadata, line_number)
-            )
+        created_connection = Connection(
+            (zone1, zone2),
+            self._parse_connection_metadata(metadata, line_number)
         )
+
+        self.connections.append(created_connection)
+        zone1.add_connection(created_connection)
+        zone2.add_connection(created_connection)
 
     def _parse_zone_metadata(
         self,
