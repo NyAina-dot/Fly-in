@@ -41,3 +41,29 @@ class Connection:
         if zone == self.connected_zones[1]:
             return self.connected_zones[0]
         raise ValueError("Zone does not belong to this connection")
+
+
+class Drone:
+    def __init__(
+        self,
+        drone_id: str,
+        path: list[Zone]
+    ) -> None:
+        self.drone_id = drone_id
+        self.path = path
+        self.zone_index = 0
+
+        if not path:
+            raise ValueError("Drone path cannot be empty")
+
+    @property
+    def current_zone(self) -> Zone:
+        return self.path[self.zone_index]
+
+    def move(self) -> None:
+        if not self.has_arrived:
+            self.zone_index += 1
+
+    @property
+    def has_arrived(self) -> bool:
+        return self.zone_index == len(self.path) - 1
