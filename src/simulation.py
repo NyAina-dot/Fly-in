@@ -116,16 +116,24 @@ class Simulation:
         accepted_proposals: list[MoveProposal]
     ) -> bool:
         current_usage = self.count_drones_in_zone(zone)
+        reserved = self.count_reserved_drones_in_zone(zone)
+
         arrivals = 0
         departures = 0
 
         for proposal in accepted_proposals:
             if proposal.destination == zone:
                 arrivals += 1
+
             if proposal.origin == zone:
                 departures += 1
 
-        final_usage = current_usage - departures + arrivals
+        final_usage = (
+            current_usage
+            - departures
+            + arrivals
+            + reserved
+        )
 
         return final_usage <= zone.capacity
 
@@ -184,8 +192,42 @@ class Simulation:
                 if drone.transit_remaining == 0:
                     drone.finish_transit()
 
-    def move_drone(self, drone: Drone) -> bool:
-        pass
+    def count_reserved_drones_in_zone(
+        self,
+        zone: Zone
+    ) -> int:
+        count = 0
+
+        for drone in self.drones:
+            if not drone.is_in_transit:
+                continue
+
+            next_index = drone.zone_index + 1
+
+            if next_index < len(drone.path):
+                if drone.path[next_index] == zone:
+                    count += 1
+
+        return count
 
     def simulate_turn(self) -> None:
-        pass
+        if self.all_drones_arrived:
+            return
+
+        self.advance_transits()
+
+        proposals: list[MoveProposal] = []
+
+        for drone in self.drones:
+            proposal = self.create_move_proposal(drone)
+
+            if proposal is not None:
+                proposals.append(proposal)
+
+        accepted_proposals = self.select_accepted_proposals(
+            proposals
+        )
+
+        self.apply_accepted_proposals(accepted_proposals)
+
+        self.turn += 1
