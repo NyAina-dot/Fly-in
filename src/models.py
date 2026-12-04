@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+
+
 class Zone:
     def __init__(
         self,
@@ -25,6 +28,15 @@ class Zone:
 
         return neighbors
 
+    def get_connection_to(
+        self,
+        neighbor: Zone
+    ) -> Connection | None:
+        for connection in self.connections:
+            if neighbor in connection.connected_zones:
+                return connection
+        return None
+
 
 class Connection:
     def __init__(
@@ -49,21 +61,54 @@ class Drone:
         drone_id: str,
         path: list[Zone]
     ) -> None:
+        if not path:
+            raise ValueError("Drone path cannot be empty")
+
         self.drone_id = drone_id
         self.path = path
         self.zone_index = 0
 
-        if not path:
-            raise ValueError("Drone path cannot be empty")
-
-    @property
-    def current_zone(self) -> Zone:
-        return self.path[self.zone_index]
+        self.current_zone: Zone | None = path[0]
+        self.current_connection: Connection | None = None
+        self.transit_remaining = 0
 
     def move(self) -> None:
         if not self.has_arrived:
             self.zone_index += 1
+            self.current_zone = self.path[self.zone_index]
 
     @property
     def has_arrived(self) -> bool:
-        return self.zone_index == len(self.path) - 1
+        return (
+            self.current_zone is not None
+            and self.zone_index == len(self.path) - 1
+        )
+
+    @property
+    def is_in_transit(self) -> bool:
+        return self.current_connection is not None
+
+    def start_transit(self, connection: Connection) -> None:
+        next_zone = self.path[self.zone_index + 1]
+
+        self.current_zone = None
+        self.current_connection = connection
+
+        if next_zone.zone_type == "restricted":
+            self.transit_remaining = 2
+        else:
+            self.transit_remaining = 1
+
+    def finish_transit(self) -> None:
+        self.zone_index += 1
+        self.current_zone = self.path[self.zone_index]
+        self.current_connection = None
+        self.transit_remaining = 0
+
+
+@dataclass
+class MoveProposal:
+    drone: Drone
+    origin: Zone
+    destination: Zone
+    connection: Connection
