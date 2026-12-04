@@ -152,8 +152,20 @@ class Simulation:
     ) -> list[MoveProposal]:
         accepted_proposals: list[MoveProposal] = []
 
-        for proposal in proposals:
-            if self.can_accept_proposal(proposal, accepted_proposals):
+        ordered_proposals = sorted(
+            proposals,
+            key=lambda proposal: sum(
+                1 for other in proposals
+                if other.destination == proposal.origin
+            ),
+            reverse=True
+        )
+
+        for proposal in ordered_proposals:
+            if self.can_accept_proposal(
+                proposal,
+                accepted_proposals
+            ):
                 accepted_proposals.append(proposal)
 
         return accepted_proposals
