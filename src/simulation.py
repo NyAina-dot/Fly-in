@@ -76,10 +76,13 @@ class Simulation:
         self,
         connection: Connection
     ) -> int:
-        return sum(
-            1 for drone in self.drones
-            if drone.current_connection == connection
-        )
+        count = 0
+        
+        for drone in self.drones:
+            if drone.current_connection == connection:
+                count = count + 1
+                
+        return count
 
     def can_use_connection(
         self,
@@ -87,16 +90,87 @@ class Simulation:
         proposals: list[MoveProposal]
     ) -> bool:
         current_usage = self.count_drones_on_connection(connection)
+        proposed_usage = 0
 
-        proposed_usage = sum(
-            1 for proposal in proposals
-            if proposal.connection == connection
-        )
+        for proposal in proposals:
+            if proposal.connection == connection:
+                proposed_usage = proposed_usage + 1
 
         return (
             current_usage + proposed_usage
             < connection.capacity
         )
+
+    def count_drones_in_zone(self, zone: Zone) -> int:
+        count = 0
+        
+        for drone in self.drones:
+            if drone.current_zone == zone:
+                count += 1
+                
+        return count
+
+    def can_use_zone(
+        self,
+        zone: Zone,
+        accepted_proposals: list[MoveProposal]
+    ) -> bool:
+        current_usage = self.count_drones_in_zone(zone)
+        arrivals = 0
+        departures = 0
+
+        for proposal in accepted_proposals:
+            if proposal.destination == zone:
+                arrivals += 1
+            if proposal.origin == zone:
+                departures += 1
+
+        final_usage = current_usage - departures + arrivals
+
+        return final_usage <= zone.capacity
+
+    def can_accept_proposal(
+        self,
+        proposal: MoveProposal,
+        accepted_proposals: list[MoveProposal]
+    ) -> bool:
+        proposals = accepted_proposals + [proposal]
+        return (
+            self.can_use_connection(
+                proposal.connection,
+                accepted_proposals
+            )
+            and self.can_use_zone(
+                proposal.destination,
+                proposals
+            )
+        )
+
+    def select_accepted_proposals(
+        self,
+        proposals: list[MoveProposal]
+    ) -> list[MoveProposal]:
+        accepted_proposals: list[MoveProposal] = []
+
+        for proposal in proposals:
+            if self.can_accept_proposal(proposal, accepted_proposals):
+                accepted_proposals.append(proposal)
+
+        return accepted_proposals
+
+    def apply_accepted_proposals(
+        self, proposals: list[MoveProposal]
+    ) -> None:
+        for proposal in proposals:
+            proposal.drone.start_transit(proposal.connection)
+
+    def advance_transits(self) -> None:
+        for drone in self.drones:
+            if drone.is_in_transit:
+                drone.transit_remaining -= 1
+
+                if drone.transit_remaining == 0:
+                    drone.finish_transit()
 
     def move_drone(self, drone: Drone) -> bool:
         pass
