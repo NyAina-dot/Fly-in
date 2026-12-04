@@ -32,6 +32,14 @@ class Simulation:
     def all_drones_arrived(self) -> bool:
         return all(drone.has_arrived for drone in self.drones)
 
+    @property
+    def has_drones_in_transit(self) -> bool:
+        for drone in self.drones:
+            if drone.is_in_transit:
+                return True
+
+        return False
+
     def initialize(
         self,
         nb_drones: int,
@@ -231,3 +239,14 @@ class Simulation:
         self.apply_accepted_proposals(accepted_proposals)
 
         self.turn += 1
+
+    def run_simulation(self) -> None:
+        while not self.all_drones_arrived:
+            self.simulate_turn()
+
+            if (
+                not self.all_drones_arrived
+                and not self.has_drones_in_transit
+                and self.turn > 0
+            ):
+                raise RuntimeError("Simulation is blocked")
