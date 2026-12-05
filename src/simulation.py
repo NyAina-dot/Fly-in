@@ -14,6 +14,8 @@ class Simulation:
         self.drones: list[Drone] = []
         self.pathfinder: Pathfinding = pathfinder
         self.turn: int = 0
+        self.start_hub: Zone | None = parser.start_hub
+        self.end_hub: Zone | None = parser.end_hub
 
     def create_drones(
         self,
@@ -123,6 +125,8 @@ class Simulation:
         zone: Zone,
         accepted_proposals: list[MoveProposal]
     ) -> bool:
+        if zone == self.end_hub:
+            return True
         current_usage = self.count_drones_in_zone(zone)
         reserved = self.count_reserved_drones_in_zone(zone)
 
@@ -166,25 +170,16 @@ class Simulation:
         self,
         proposals: list[MoveProposal]
     ) -> list[MoveProposal]:
-        accepted_proposals: list[MoveProposal] = []
-
-        ordered_proposals = sorted(
-            proposals,
-            key=lambda proposal: sum(
-                1 for other in proposals
-                if other.destination == proposal.origin
-            ),
-            reverse=True
+        filtered_proposals = self.filter_connection_conflicts(
+            proposals
         )
 
-        for proposal in ordered_proposals:
-            if self.can_accept_proposal(
-                proposal,
-                accepted_proposals
-            ):
-                accepted_proposals.append(proposal)
-
-        return accepted_proposals
+        return self.find_best_proposals(
+            filtered_proposals,
+            0,
+            [],
+            []
+        )
 
     def apply_accepted_proposals(
         self, proposals: list[MoveProposal]
@@ -218,6 +213,101 @@ class Simulation:
 
         return count
 
+    def can_accept_all_proposals(
+        self,
+        proposals: list[MoveProposal]
+    ) -> bool:
+        for connection in {
+            proposal.connection for proposal in proposals
+        }:
+            current_usage = self.count_drones_on_connection(
+                connection
+            )
+            proposed_usage = sum(
+                1 for proposal in proposals
+                if proposal.connection == connection
+            )
+            if current_usage + proposed_usage > connection.capacity:
+                return False
+
+        zones_to_check = set(self.zones.values())
+
+        for proposal in proposals:
+            zones_to_check.add(proposal.origin)
+            zones_to_check.add(proposal.destination)
+
+        for zone in zones_to_check:
+            if zone == self.end_hub or zone == self.start_hub:
+                continue
+            current_usage = self.count_drones_in_zone(zone)
+            reserved = self.count_reserved_drones_in_zone(zone)
+            arrivals = sum(
+                1 for proposal in proposals
+                if proposal.destination == zone
+            )
+            departures = sum(
+                1 for proposal in proposals
+                if proposal.origin == zone
+            )
+            final_usage = (
+                current_usage
+                - departures
+                + arrivals
+                + reserved
+            )
+            if final_usage > zone.capacity:
+                return False
+        return True
+
+    def find_best_proposals(
+        self,
+        proposals: list[MoveProposal],
+        index: int,
+        accepted_proposals: list[MoveProposal],
+        best_proposals: list[MoveProposal]
+    ) -> list[MoveProposal]:
+        remaining = len(proposals) - index
+        max_possible = len(accepted_proposals) + remaining
+
+        if max_possible <= len(best_proposals):
+            return best_proposals
+
+        if index < len(proposals):
+            if not self.can_still_accept_proposals(
+                proposals,
+                index,
+                accepted_proposals
+            ):
+                return best_proposals
+
+        if index >= len(proposals):
+            if (
+                self.can_accept_all_proposals(accepted_proposals)
+                and len(accepted_proposals) > len(best_proposals)
+            ):
+                return accepted_proposals.copy()
+            return best_proposals
+
+        proposal = proposals[index]
+
+        accepted_proposals.append(proposal)
+        best_proposals = self.find_best_proposals(
+            proposals,
+            index + 1,
+            accepted_proposals,
+            best_proposals
+        )
+        accepted_proposals.pop()
+
+        best_proposals = self.find_best_proposals(
+            proposals,
+            index + 1,
+            accepted_proposals,
+            best_proposals
+        )
+
+        return best_proposals
+
     def simulate_turn(self) -> None:
         if self.all_drones_arrived:
             return
@@ -228,17 +318,183 @@ class Simulation:
 
         for drone in self.drones:
             proposal = self.create_move_proposal(drone)
-
             if proposal is not None:
                 proposals.append(proposal)
 
-        accepted_proposals = self.select_accepted_proposals(
-            proposals
-        )
+        print(f"\nTurn {self.turn}")
+        print(f"Number of proposals: {len(proposals)}")
+
+        for proposal in proposals:
+            print(
+                f"{proposal.drone.drone_id}: "
+                f"{proposal.origin.name} -> "
+                f"{proposal.destination.name}"
+            )
+
+        accepted_proposals = self.select_accepted_proposals(proposals)
+
+        print(f"Accepted proposals: {len(accepted_proposals)}")
 
         self.apply_accepted_proposals(accepted_proposals)
-
         self.turn += 1
+
+
+    def group_proposals_by_connection(
+        self,
+        proposals: list[MoveProposal]
+    ) -> dict[Connection, list[MoveProposal]]:
+        grouped: dict[Connection, list[MoveProposal]] = {}
+
+        for proposal in proposals:
+            if proposal.connection not in grouped:
+                grouped[proposal.connection] = []
+            grouped[proposal.connection].append(proposal)
+
+        return grouped
+
+    def get_connection_conflicts(
+    self,
+        proposals: list[MoveProposal]
+    ) -> dict[Connection, list[MoveProposal]]:
+        conflicts: dict[Connection, list[MoveProposal]] = {}
+
+        grouped = self.group_proposals_by_connection(proposals)
+
+        for connection, connection_proposals in grouped.items():
+            available_capacity = (
+                connection.capacity
+                - self.count_drones_on_connection(connection)
+            )
+
+            if len(connection_proposals) > available_capacity:
+                conflicts[connection] = connection_proposals
+
+        return conflicts
+
+    def group_proposals_by_destination(
+        self,
+        proposals: list[MoveProposal]
+    ) -> dict[Zone, list[MoveProposal]]:
+        grouped: dict[Zone, list[MoveProposal]] = {}
+
+        for proposal in proposals:
+            if proposal.destination not in grouped:
+                grouped[proposal.destination] = []
+            grouped[proposal.destination].append(proposal)
+
+        return grouped
+
+    def get_destination_conflicts(
+        self,
+        proposals: list[MoveProposal]
+    ) -> dict[Zone, list[MoveProposal]]:
+        conflicts: dict[Zone, list[MoveProposal]] = {}
+
+        grouped = self.group_proposals_by_destination(proposals)
+
+        for zone, zone_proposals in grouped.items():
+            available_capacity = (
+                zone.capacity
+                - self.count_drones_in_zone(zone)
+                - self.count_reserved_drones_in_zone(zone)
+            )
+
+            if len(zone_proposals) > available_capacity:
+                conflicts[zone] = zone_proposals
+
+        return conflicts
+
+    def filter_connection_conflicts(
+        self,
+        proposals: list[MoveProposal]
+    ) -> list[MoveProposal]:
+        conflicts = self.get_connection_conflicts(proposals)
+        filtered: list[MoveProposal] = []
+        kept_by_connection: dict[Connection, int] = {}
+        available_capacities: dict[Connection, int] = {}
+
+        for connection in conflicts:
+            available_capacity = (
+                connection.capacity
+                - self.count_drones_on_connection(connection)
+            )
+            available_capacities[connection] = available_capacity
+            kept_by_connection[connection] = 0
+
+        for proposal in proposals:
+            connection = proposal.connection
+
+            if connection not in conflicts:
+                filtered.append(proposal)
+                continue
+
+            if (
+                kept_by_connection[connection]
+                < available_capacities[connection]
+            ):
+                filtered.append(proposal)
+                kept_by_connection[connection] += 1
+
+        return filtered
+
+    def can_still_accept_proposals(
+        self,
+        proposals: list[MoveProposal],
+        index: int,
+        accepted_proposals: list[MoveProposal]
+    ) -> bool:
+        for connection in {
+            proposal.connection for proposal in accepted_proposals
+        }:
+            current_usage = self.count_drones_on_connection(connection)
+            accepted_usage = sum(
+                1 for proposal in accepted_proposals
+                if proposal.connection == connection
+            )
+
+            if current_usage + accepted_usage > connection.capacity:
+                return False
+
+        remaining_proposals = proposals[index:]
+
+        zones_to_check = set(self.zones.values())
+
+        for proposal in proposals:
+            zones_to_check.add(proposal.origin)
+            zones_to_check.add(proposal.destination)
+
+        for zone in zones_to_check:
+            if zone == self.start_hub or zone == self.end_hub:
+                continue
+
+            current_usage = self.count_drones_in_zone(zone)
+            reserved = self.count_reserved_drones_in_zone(zone)
+
+            accepted_departures = sum(
+                1 for proposal in accepted_proposals
+                if proposal.origin == zone
+            )
+            accepted_arrivals = sum(
+                1 for proposal in accepted_proposals
+                if proposal.destination == zone
+            )
+            possible_departures = sum(
+                1 for proposal in remaining_proposals
+                if proposal.origin == zone
+            )
+
+            minimum_usage = (
+                current_usage
+                - accepted_departures
+                - possible_departures
+                + accepted_arrivals
+                + reserved
+            )
+
+            if minimum_usage > zone.capacity:
+                return False
+
+        return True
 
     def run_simulation(self) -> None:
         while not self.all_drones_arrived:
