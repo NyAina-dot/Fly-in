@@ -73,9 +73,9 @@ class Drone:
         self.transit_remaining = 0
 
     def move(self) -> None:
-        if not self.has_arrived:
-            self.zone_index += 1
-            self.current_zone = self.path[self.zone_index]
+        raise RuntimeError(
+            "Use start_transit() and finish_transit() instead"
+        )
 
     @property
     def has_arrived(self) -> bool:
@@ -89,6 +89,9 @@ class Drone:
         return self.current_connection is not None
 
     def start_transit(self, connection: Connection) -> None:
+        if self.is_in_transit:
+            raise RuntimeError("Drone is already in transit")
+
         next_zone = self.path[self.zone_index + 1]
 
         self.current_zone = None
@@ -100,6 +103,9 @@ class Drone:
             self.transit_remaining = 1
 
     def finish_transit(self) -> None:
+        if not self.is_in_transit:
+            raise RuntimeError("Drone is not in transit")
+
         self.zone_index += 1
         self.current_zone = self.path[self.zone_index]
         self.current_connection = None

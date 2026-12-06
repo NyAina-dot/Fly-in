@@ -1,11 +1,18 @@
+import sys
+
 from .parsing import MapParser
 from .pathfinding import Pathfinding
 from .simulation import Simulation
 
 
-if __name__ == "__main__":
+def main() -> None:
     try:
-        map_path = "maps/hard/01_maze_nightmare.txt"
+        if len(sys.argv) != 2:
+            raise ValueError(
+                "Usage: uv run python -m src <map_path>"
+            )
+
+        map_path = sys.argv[1]
 
         parser = MapParser(map_path)
         map_data = parser.load_map_file()
@@ -13,6 +20,9 @@ if __name__ == "__main__":
 
         if parser.start_hub is None or parser.end_hub is None:
             raise ValueError("Start or end hub is missing")
+
+        if parser.nb_drones is None:
+            raise ValueError("Number of drones is missing")
 
         pathfinder = Pathfinding()
         simulation = Simulation(parser, pathfinder)
@@ -23,11 +33,27 @@ if __name__ == "__main__":
             parser.end_hub
         )
 
-        for drone in simulation.drones:
-            print(
-                f"{drone.drone_id}: "
-                f"{drone.current_zone.name}"
-            )
+        print(f"Map: {map_path}")
+        print(f"Number of drones: {len(simulation.drones)}")
+        print("\nStarting simulation...")
 
-    except Exception as e:
-        print(f"Error: {e}")
+        simulation.run_simulation()
+
+        print(
+            f"\nSimulation completed in "
+            f"{simulation.turn} turns."
+        )
+
+        print(
+            f"All drones arrived: "
+            f"{simulation.all_drones_arrived}"
+        )
+
+    except KeyboardInterrupt:
+        print("\nSimulation interrupted.")
+    except Exception as error:
+        print(f"Error: {error}")
+
+
+if __name__ == "__main__":
+    main()

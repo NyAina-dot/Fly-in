@@ -190,6 +190,37 @@ class Simulation:
     def advance_transits(self) -> None:
         for drone in self.drones:
             if drone.is_in_transit:
+                if not 0 <= drone.zone_index < len(drone.path) - 1:
+                    raise RuntimeError(
+                        f"Invalid zone index for {drone.drone_id}"
+                    )
+                if drone.current_zone is not None:
+                    raise RuntimeError(
+                        f"Invalid current zone for {drone.drone_id}"
+                    )
+                if drone.transit_remaining <= 0:
+                    raise RuntimeError(
+                        f"Invalid transit state for {drone.drone_id}"
+                    )
+
+                next_zone = drone.path[drone.zone_index + 1]
+                expected_connection = drone.path[
+                    drone.zone_index
+                ].get_connection_to(next_zone)
+
+                if drone.current_connection != expected_connection:
+                    raise RuntimeError(
+                        f"Invalid connection for {drone.drone_id}"
+                    )
+                max_duration = (
+                    2 if next_zone.zone_type == "restricted" else 1
+                )
+
+                if drone.transit_remaining > max_duration:
+                    raise RuntimeError(
+                        f"Invalid transit duration for {drone.drone_id}"
+                    )
+
                 drone.transit_remaining -= 1
 
                 if drone.transit_remaining == 0:

@@ -17,18 +17,16 @@ class Pathfinding:
 
         return lowest_zone
 
-    def get_movement_cost(self, zone: Zone) -> int | None:
-        if (
-            zone.zone_type == "normal"
-            or zone.zone_type == "priority"
-        ):
-            return 1
-        elif zone.zone_type == "restricted":
-            return 2
-        elif zone.zone_type == "blocked":
+    def get_movement_cost(self, zone: Zone) -> float | None:
+        if zone.zone_type == "blocked":
             return None
-        else:
-            raise ValueError(f"Unknown zone type: {zone.zone_type}")
+        if zone.zone_type == "restricted":
+            return 2.0
+        if zone.zone_type == "priority":
+            return 0.5
+        if zone.zone_type == "normal":
+            return 1.0
+        raise ValueError(f"Unknown zone type: {zone.zone_type}")
 
     def dijkstra(
         self,
