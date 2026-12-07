@@ -1,4 +1,19 @@
+import argparse
 from .models import Zone, Connection
+
+
+class ArgumentsParser:
+    def parse_args(self) -> argparse.Namespace:
+        parser = argparse.ArgumentParser(
+            description="Fly-in - Drone Simulation",
+        )
+
+        parser.add_argument(
+            "--map",
+            help="Path to the map file",
+        )
+
+        return parser.parse_args()
 
 
 class MapParser:
