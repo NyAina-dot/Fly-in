@@ -1,19 +1,20 @@
 import sys
-
-from .parsing import MapParser
+from .parsing import ArgumentsParser, MapParser
 from .pathfinding import Pathfinding
 from .simulation import Simulation
+from src.display import Display
 
 
 def main() -> None:
     try:
-        if len(sys.argv) != 2:
-            raise ValueError(
-                "Usage: uv run python -m src <map_path>"
+        args = ArgumentsParser().parse_args()
+        map_path = args.map
+        if not map_path:
+            print(
+                "Error: Missing map file.\n"
+                "Usage: make run ARGS=\"--map <map_path>\""
             )
-
-        map_path = sys.argv[1]
-
+            raise(SystemExit(1))
         parser = MapParser(map_path)
         map_data = parser.load_map_file()
         parser.parse_map(map_data)
@@ -48,6 +49,9 @@ def main() -> None:
             f"All drones arrived: "
             f"{simulation.all_drones_arrived}"
         )
+
+        display = Display()
+        display.run()
 
     except KeyboardInterrupt:
         print("\nSimulation interrupted.")

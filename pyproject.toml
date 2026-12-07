@@ -8,4 +8,5 @@ dependencies = [
     "flake8>=7.4.1",
     "flake8-docstrings>=1.7.0",
     "mypy>=2.4.1",
+    "pygame>=2.6.1",
 ]

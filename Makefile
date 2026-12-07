@@ -1,11 +1,12 @@
 FLAKE8 = .venv/bin/flake8
 MYPY = .venv/bin/mypy
+ARGS ?=
 
 install:
 	uv sync
 
 run: install
-	uv run python -m src
+	uv run python -m src $(ARGS)
 
 debug:
 	uv run python -m pdb -m src
