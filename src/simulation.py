@@ -48,6 +48,12 @@ class Simulation:
         start: Zone,
         end: Zone
     ) -> None:
+        self.nb_drones = nb_drones
+        self.start_hub = start
+        self.end_hub = end
+        self.drones.clear()
+        self.turn = 0
+
         path = self.pathfinder.dijkstra(start, end, self.zones)
 
         if path is None:

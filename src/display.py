@@ -16,8 +16,8 @@ class Display:
     ) -> None:
         pygame.init()
 
-        self.width = 8500
-        self.height = 800
+        self.width = 1700
+        self.height = 900
 
         self.screen = pygame.display.set_mode(
             (self.width, self.height)
@@ -32,8 +32,9 @@ class Display:
 
         self.clock = pygame.time.Clock()
         self.running = True
+        self.paused = False
 
-        self.turn_interval = 1.0
+        self.turn_interval = 1.5
         self.elapsed_time = 0.0
 
     def get_turn_progress(self) -> float:
@@ -66,15 +67,49 @@ class Display:
                 if event.type == pygame.QUIT:
                     self.running = False
 
-            self.update_simulation(delta_time)
+                elif event.type == pygame.KEYDOWN:
+                    if event.key == pygame.K_SPACE:
+                        self.paused = not self.paused
+                    elif event.key == pygame.K_r:
+                        self.restart_simulation()
+
+            keys = pygame.key.get_pressed()
+            speed = 25
+
+            if keys[pygame.K_LEFT]:
+                self.renderer.pan_x += speed
+
+            if keys[pygame.K_RIGHT]:
+                self.renderer.pan_x -= speed
+
+            if keys[pygame.K_UP]:
+                self.renderer.pan_y += speed
+
+            if keys[pygame.K_DOWN]:
+                self.renderer.pan_y -= speed
+
+            if not self.paused:
+                self.update_simulation(delta_time)
 
             self.renderer.render_map(
                 self.zones,
                 self.connections,
                 self.drones,
-                self.get_turn_progress()
+                self.get_turn_progress(),
+                self.simulation.turn,
+                self.paused
             )
 
             pygame.display.flip()
 
         pygame.quit()
+
+    def restart_simulation(self) -> None:
+        """Restart the simulation from the beginning."""
+        self.simulation.initialize(
+            self.simulation.nb_drones,
+            self.simulation.start_hub,
+            self.simulation.end_hub
+        )
+        self.elapsed_time = 0.0
+        self.paused = False

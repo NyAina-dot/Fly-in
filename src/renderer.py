@@ -22,6 +22,10 @@ class Renderer:
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 16)
 
+        self.pan_x = 0
+        self.pan_y = 0
+        self.spacing = 125
+
     def get_color(self, color: str) -> tuple[int, int, int]:
         """Return the RGB color corresponding to a color name."""
         return self.COLORS.get(color.lower(), self.COLORS["gray"])
@@ -55,17 +59,16 @@ class Renderer:
 
             pygame.draw.circle(
                 self.screen,
-                color,
+                self.BACKGROUND,
                 position,
-                22
+                34
             )
-
             pygame.draw.circle(
                 self.screen,
-                (255, 255, 255),
+                color,
                 position,
-                22,
-                2
+                34,
+                4
             )
 
             label = self.font.render(
@@ -76,8 +79,24 @@ class Renderer:
 
             self.screen.blit(
                 label,
-                (position[0] - label.get_width() // 2,
-                 position[1] + 30)
+                (
+                    position[0] - label.get_width() // 2,
+                    position[1] + 30
+                )
+            )
+
+            capacity_label = self.font.render(
+                f"Cap: {zone.capacity}",
+                True,
+                (200, 200, 200)
+            )
+
+            self.screen.blit(
+                capacity_label,
+                (
+                    position[0] - capacity_label.get_width() // 2,
+                    position[1] + 48
+                )
             )
 
     def draw_drones(
@@ -86,67 +105,130 @@ class Renderer:
         positions: dict[str, tuple[int, int]],
         turn_progress: float
     ) -> None:
-        """Draw drones, including those in transit."""
+        """Draw drones at their current visual positions."""
         for drone in drones:
             if drone.is_in_transit:
-                origin = drone.path[drone.zone_index]
-                destination = drone.path[drone.zone_index + 1]
+                current = drone.path[drone.zone_index]
+                next_zone = drone.path[drone.zone_index + 1]
 
-                start_x, start_y = positions[origin.name]
-                end_x, end_y = positions[destination.name]
+                start = positions[current.name]
+                end = positions[next_zone.name]
 
                 duration = (
-                    2 if destination.zone_type == "restricted" else 1
+                    2 if next_zone.zone_type == "restricted" else 1
                 )
 
                 completed = duration - drone.transit_remaining
-                progress = (completed + turn_progress) / duration
 
-                x = start_x + (end_x - start_x) * progress
-                y = start_y + (end_y - start_y) * progress
+                progress = (
+                    completed + turn_progress
+                ) / duration
 
-            elif drone.current_zone is not None:
-                x, y = positions[drone.current_zone.name]
+                progress = min(progress, 1.0)
+
+                x = round(start[0] + (end[0] - start[0]) * progress)
+                y = round(start[1] + (end[1] - start[1]) * progress)
 
             else:
-                continue
+                if drone.current_zone is None:
+                    continue
 
-            position = (round(x), round(y))
+                x, y = positions[drone.current_zone.name]
 
             pygame.draw.circle(
                 self.screen,
-                (255, 255, 255),
-                position,
-                8
+                drone.color,
+                (x, y),
+                16
             )
 
             label = self.font.render(
-                drone.drone_id,
+                drone.drone_id.replace("drone_", "D").upper(),
+                True,
+                (0, 0, 0)
+            )
+
+            self.screen.blit(
+                label,
+                label.get_rect(center=(x, y))
+            )
+
+    def draw_hud(
+        self,
+        drones: list[Drone],
+        turn: int,
+        paused: bool
+    ) -> None:
+        """Draw simulation information and controls."""
+        arrived = sum(drone.has_arrived for drone in drones)
+        total = len(drones)
+
+        if arrived == total:
+            status = "COMPLETED"
+        elif paused:
+            status = "PAUSED"
+        else:
+            status = "RUNNING"
+
+        texts = [
+            f"Turn: {turn}",
+            f"Drones arrived: {arrived}/{total}",
+            f"Status: {status}",
+            "",
+            "CONTROLS",
+            "SPACE: Pause / Resume",
+            "R: Restart",
+            "ARROWS: Move camera",
+        ]
+
+        for index, text in enumerate(texts):
+            label = self.font.render(
+                text,
                 True,
                 (255, 255, 255)
             )
 
             self.screen.blit(
                 label,
-                (position[0] + 12, position[1] - 8)
+                (20, 20 + index * 25)
             )
 
     def calculate_positions(
         self,
         zones: dict[str, Zone]
     ) -> dict[str, tuple[int, int]]:
-        """Convert map coordinates into screen coordinates."""
-        positions = {}
+        """Calculate screen positions for all zones."""
+        if not zones:
+            return {}
+
+        coords = [zone.coord for zone in zones.values()]
+
+        min_x = min(coord[0] for coord in coords)
+        max_x = max(coord[0] for coord in coords)
+        min_y = min(coord[1] for coord in coords)
+        max_y = max(coord[1] for coord in coords)
 
         center_x = self.screen.get_width() // 2
         center_y = self.screen.get_height() // 2
-        spacing = 100
+
+        map_center_x = (min_x + max_x) / 2
+        map_center_y = (min_y + max_y) / 2
+
+        positions = {}
 
         for zone in zones.values():
-            x = center_x + zone.coord[0] * spacing
-            y = center_y - zone.coord[1] * spacing
+            x = center_x + (
+                zone.coord[0] - map_center_x
+            ) * self.spacing
 
-            positions[zone.name] = (x, y)
+            y = center_y - (
+                zone.coord[1] - map_center_y
+            ) * self.spacing
+
+            positions[zone.name] = (
+                round(x + self.pan_x),
+                round(y + self.pan_y)
+            )
 
         return positions
 
@@ -155,17 +237,16 @@ class Renderer:
         zones: dict[str, Zone],
         connections: list[Connection],
         drones: list[Drone],
-        turn_progress: float
+        turn_progress: float,
+        turn: int,
+        paused: bool
     ) -> None:
-        """Render the complete map."""
+        """Render the complete simulation map."""
         self.screen.fill(self.BACKGROUND)
 
         positions = self.calculate_positions(zones)
 
         self.draw_connections(connections, positions)
         self.draw_zones(zones, positions)
-        self.draw_drones(
-            drones,
-            positions,
-            turn_progress
-        )
+        self.draw_drones(drones, positions, turn_progress)
+        self.draw_hud(drones, turn, paused)

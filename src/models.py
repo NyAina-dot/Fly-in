@@ -1,5 +1,6 @@
 from __future__ import annotations
 from dataclasses import dataclass
+import random
 
 
 class Zone:
@@ -68,6 +69,9 @@ class Drone:
         self.drone_id = drone_id
         self.path = path
         self.zone_index = 0
+        self.color = tuple(
+            random.randint(80, 255) for _ in range(3)
+        )
 
         self.current_zone: Zone | None = path[0]
         self.current_connection: Connection | None = None
