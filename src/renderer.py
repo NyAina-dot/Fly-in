@@ -206,12 +206,18 @@ class Renderer:
     def draw_zones(
         self,
         zones: dict[str, Zone],
-        positions: dict[str, tuple[int, int]]
+        positions: dict[str, tuple[int, int]],
+        end_hub: Zone
     ) -> None:
         """Draw zones and their names."""
         for zone in zones.values():
             position = positions[zone.name]
-            color = self.get_color(zone.color)
+
+            color = (
+                self.COLORS["green"]
+                if zone.name == end_hub.name
+                else self.get_color(zone.color)
+            )
 
             pygame.draw.circle(
                 self.screen,
@@ -407,7 +413,8 @@ class Renderer:
         connections: list[Connection],
         drones: list[Drone],
         turn: int,
-        paused: bool
+        paused: bool,
+        end_hub: Zone
     ) -> None:
         """Render the complete simulation map."""
         self.screen.fill(self.BACKGROUND)
@@ -415,6 +422,6 @@ class Renderer:
         positions = self.calculate_positions(zones)
 
         self.draw_connections(connections, positions)
-        self.draw_zones(zones, positions)
+        self.draw_zones(zones, positions, end_hub)
         self.draw_drones(drones, positions)
         self.draw_hud(drones, turn, paused)

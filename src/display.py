@@ -104,7 +104,8 @@ class Display:
                 self.connections,
                 self.drones,
                 self.simulation.turn,
-                self.paused
+                self.paused,
+                self.simulation.end_hub
             )
 
             pygame.display.flip()
