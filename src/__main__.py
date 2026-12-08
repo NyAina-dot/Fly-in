@@ -25,6 +25,7 @@ def main() -> None:
             raise ValueError("Number of drones is missing")
 
         pathfinder = Pathfinding()
+
         simulation = Simulation(parser, pathfinder)
 
         simulation.initialize(
@@ -37,7 +38,7 @@ def main() -> None:
         print(f"Number of drones: {len(simulation.drones)}")
         print("\nStarting simulation...")
 
-        # simulation.run_simulation()
+        simulation.run_simulation()
 
         print(
             f"\nSimulation completed in "
@@ -49,11 +50,19 @@ def main() -> None:
             f"{simulation.all_drones_arrived}"
         )
 
+        visual_simulation = Simulation(parser, pathfinder)
+
+        visual_simulation.initialize(
+            parser.nb_drones,
+            parser.start_hub,
+            parser.end_hub
+        )
+
         display = Display(
             parser.zones,
             parser.connections,
-            simulation.drones,
-            simulation
+            visual_simulation.drones,
+            visual_simulation
         )
 
         display.run()

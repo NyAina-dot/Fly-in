@@ -29,7 +29,6 @@ class Renderer:
 
         self.zone_wait_duration = 0.5
 
-        # Visual state, independent from the simulation.
         self.drone_visual_zones: dict[str, str] = {}
 
         self.drone_move_queues: dict[

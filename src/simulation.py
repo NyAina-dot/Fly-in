@@ -193,44 +193,54 @@ class Simulation:
         for proposal in proposals:
             proposal.drone.start_transit(proposal.connection)
 
-    def advance_transits(self) -> None:
+    def advance_transits(self) -> list[Drone]:
+        arrived_drones: list[Drone] = []
+
         for drone in self.drones:
-            if drone.is_in_transit:
-                if not 0 <= drone.zone_index < len(drone.path) - 1:
-                    raise RuntimeError(
-                        f"Invalid zone index for {drone.drone_id}"
-                    )
-                if drone.current_zone is not None:
-                    raise RuntimeError(
-                        f"Invalid current zone for {drone.drone_id}"
-                    )
-                if drone.transit_remaining <= 0:
-                    raise RuntimeError(
-                        f"Invalid transit state for {drone.drone_id}"
-                    )
+            if not drone.is_in_transit:
+                continue
 
-                next_zone = drone.path[drone.zone_index + 1]
-                expected_connection = drone.path[
-                    drone.zone_index
-                ].get_connection_to(next_zone)
-
-                if drone.current_connection != expected_connection:
-                    raise RuntimeError(
-                        f"Invalid connection for {drone.drone_id}"
-                    )
-                max_duration = (
-                    2 if next_zone.zone_type == "restricted" else 1
+            if not 0 <= drone.zone_index < len(drone.path) - 1:
+                raise RuntimeError(
+                    f"Invalid zone index for {drone.drone_id}"
                 )
 
-                if drone.transit_remaining > max_duration:
-                    raise RuntimeError(
-                        f"Invalid transit duration for {drone.drone_id}"
-                    )
+            if drone.current_zone is not None:
+                raise RuntimeError(
+                    f"Invalid current zone for {drone.drone_id}"
+                )
 
-                drone.transit_remaining -= 1
+            if drone.transit_remaining <= 0:
+                raise RuntimeError(
+                    f"Invalid transit state for {drone.drone_id}"
+                )
 
-                if drone.transit_remaining == 0:
-                    drone.finish_transit()
+            next_zone = drone.path[drone.zone_index + 1]
+            expected_connection = drone.path[
+                drone.zone_index
+            ].get_connection_to(next_zone)
+
+            if drone.current_connection != expected_connection:
+                raise RuntimeError(
+                    f"Invalid connection for {drone.drone_id}"
+                )
+
+            max_duration = (
+                2 if next_zone.zone_type == "restricted" else 1
+            )
+
+            if drone.transit_remaining > max_duration:
+                raise RuntimeError(
+                    f"Invalid transit duration for {drone.drone_id}"
+                )
+
+            drone.transit_remaining -= 1
+
+            if drone.transit_remaining == 0:
+                drone.finish_transit()
+                arrived_drones.append(drone)
+
+        return arrived_drones
 
     def count_reserved_drones_in_zone(
         self,
@@ -345,7 +355,10 @@ class Simulation:
 
         return best_proposals
 
-    def simulate_turn(self) -> list[MoveProposal]:
+    def simulate_turn(
+        self,
+        show_output: bool = False
+    ) -> list[MoveProposal]:
         if self.all_drones_arrived:
             return []
 
@@ -355,24 +368,33 @@ class Simulation:
 
         for drone in self.drones:
             proposal = self.create_move_proposal(drone)
+
             if proposal is not None:
                 proposals.append(proposal)
 
-        print(f"\nTurn {self.turn}")
-        print(f"Number of proposals: {len(proposals)}")
-
-        for proposal in proposals:
-            print(
-                f"{proposal.drone.drone_id}: "
-                f"{proposal.origin.name} -> "
-                f"{proposal.destination.name}"
-            )
-
         accepted_proposals = self.select_accepted_proposals(proposals)
 
-        print(f"Accepted proposals: {len(accepted_proposals)}")
-
         self.apply_accepted_proposals(accepted_proposals)
+
+        if show_output:
+            movements = []
+
+            for proposal in accepted_proposals:
+                drone_id = proposal.drone.drone_id.removeprefix("drone_")
+
+                if proposal.destination.zone_type == "restricted":
+                    connection_name = (
+                        f"{proposal.origin.name}-"
+                        f"{proposal.destination.name}"
+                    )
+                    movements.append(f"D{drone_id}-{connection_name}")
+                else:
+                    movements.append(
+                        f"D{drone_id}-{proposal.destination.name}"
+                    )
+
+            print(" ".join(movements))
+
         self.turn += 1
 
         return accepted_proposals
@@ -536,11 +558,14 @@ class Simulation:
 
     def run_simulation(self) -> None:
         while not self.all_drones_arrived:
-            self.simulate_turn()
+            had_drones_in_transit = self.has_drones_in_transit
+
+            self.simulate_turn(show_output=True)
 
             if (
                 not self.all_drones_arrived
                 and not self.has_drones_in_transit
+                and not had_drones_in_transit
                 and self.turn > 0
             ):
                 raise RuntimeError("Simulation is blocked")
