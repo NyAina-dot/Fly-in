@@ -1,8 +1,7 @@
-import sys
 from .parsing import ArgumentsParser, MapParser
 from .pathfinding import Pathfinding
 from .simulation import Simulation
-from src.display import Display
+from .display import Display
 
 
 def main() -> None:
@@ -38,7 +37,7 @@ def main() -> None:
         print(f"Number of drones: {len(simulation.drones)}")
         print("\nStarting simulation...")
 
-        simulation.run_simulation()
+        # simulation.run_simulation()
 
         print(
             f"\nSimulation completed in "
@@ -50,7 +49,13 @@ def main() -> None:
             f"{simulation.all_drones_arrived}"
         )
 
-        display = Display()
+        display = Display(
+            parser.zones,
+            parser.connections,
+            simulation.drones,
+            simulation
+        )
+
         display.run()
 
     except KeyboardInterrupt:

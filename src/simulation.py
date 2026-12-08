@@ -339,9 +339,9 @@ class Simulation:
 
         return best_proposals
 
-    def simulate_turn(self) -> None:
+    def simulate_turn(self) -> list[MoveProposal]:
         if self.all_drones_arrived:
-            return
+            return []
 
         self.advance_transits()
 
@@ -369,6 +369,7 @@ class Simulation:
         self.apply_accepted_proposals(accepted_proposals)
         self.turn += 1
 
+        return accepted_proposals
 
     def group_proposals_by_connection(
         self,
