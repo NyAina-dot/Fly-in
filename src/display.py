@@ -28,6 +28,9 @@ class Display:
         self.zones = zones
         self.connections = connections
         self.drones = drones
+
+        self.renderer.reset_visual_state(self.drones)
+
         pygame.display.set_caption("Fly-in Simulation")
 
         self.clock = pygame.time.Clock()
@@ -37,15 +40,13 @@ class Display:
         self.turn_interval = 1.5
         self.elapsed_time = 0.0
 
-    def get_turn_progress(self) -> float:
-        """Return the current turn animation progress."""
-        return min(
-            self.elapsed_time / self.turn_interval,
-            1.0
+    def update_simulation(self, delta_time: float) -> None:
+        """Update visual animations and advance the simulation."""
+        self.renderer.update_visual_animations(
+            self.drones,
+            delta_time
         )
 
-    def update_simulation(self, delta_time: float) -> None:
-        """Advance the simulation at regular intervals."""
         if self.simulation is None:
             return
 
@@ -56,7 +57,13 @@ class Display:
 
         if self.elapsed_time >= self.turn_interval:
             self.elapsed_time -= self.turn_interval
-            self.simulation.simulate_turn()
+
+            accepted_proposals = self.simulation.simulate_turn()
+
+            self.renderer.enqueue_moves(
+                accepted_proposals,
+                self.turn_interval
+            )
 
     def run(self) -> None:
         """Run the graphical application."""
@@ -70,6 +77,7 @@ class Display:
                 elif event.type == pygame.KEYDOWN:
                     if event.key == pygame.K_SPACE:
                         self.paused = not self.paused
+
                     elif event.key == pygame.K_r:
                         self.restart_simulation()
 
@@ -95,7 +103,6 @@ class Display:
                 self.zones,
                 self.connections,
                 self.drones,
-                self.get_turn_progress(),
                 self.simulation.turn,
                 self.paused
             )
@@ -111,5 +118,10 @@ class Display:
             self.simulation.start_hub,
             self.simulation.end_hub
         )
+
+        self.drones = self.simulation.drones
+
+        self.renderer.reset_visual_state(self.drones)
+
         self.elapsed_time = 0.0
         self.paused = False

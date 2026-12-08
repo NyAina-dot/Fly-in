@@ -1,5 +1,6 @@
 import pygame
 from .models import Zone, Connection, Drone
+from .simulation import MoveProposal
 
 
 class Renderer:
@@ -26,9 +27,164 @@ class Renderer:
         self.pan_y = 0
         self.spacing = 125
 
+        self.zone_wait_duration = 0.5
+
+        # Visual state, independent from the simulation.
+        self.drone_visual_zones: dict[str, str] = {}
+
+        self.drone_move_queues: dict[
+            str,
+            list[tuple[str, str, float]]
+        ] = {}
+
+        self.drone_active_moves: dict[
+            str,
+            tuple[str, str, float, float]
+        ] = {}
+
+        self.drone_visual_wait_times: dict[str, float] = {}
+
     def get_color(self, color: str) -> tuple[int, int, int]:
         """Return the RGB color corresponding to a color name."""
         return self.COLORS.get(color.lower(), self.COLORS["gray"])
+
+    def reset_visual_state(self, drones: list[Drone]) -> None:
+        """Reset all visual states to the initial drone positions."""
+        self.drone_visual_zones.clear()
+        self.drone_move_queues.clear()
+        self.drone_active_moves.clear()
+        self.drone_visual_wait_times.clear()
+
+        for drone in drones:
+            self.drone_visual_zones[drone.drone_id] = (
+                drone.path[0].name
+            )
+            self.drone_move_queues[drone.drone_id] = []
+
+    def enqueue_moves(
+        self,
+        proposals: list[MoveProposal],
+        turn_interval: float
+    ) -> None:
+        """Add accepted simulation moves to individual visual queues."""
+        for proposal in proposals:
+            drone_id = proposal.drone.drone_id
+
+            duration = turn_interval
+
+            if proposal.destination.zone_type == "restricted":
+                duration *= 2
+
+            if drone_id not in self.drone_move_queues:
+                self.drone_move_queues[drone_id] = []
+
+            self.drone_move_queues[drone_id].append(
+                (
+                    proposal.origin.name,
+                    proposal.destination.name,
+                    duration
+                )
+            )
+
+    def update_visual_animations(
+        self,
+        drones: list[Drone],
+        delta_time: float
+    ) -> None:
+        """Advance each drone's visual animation independently."""
+        for drone in drones:
+            drone_id = drone.drone_id
+            remaining_time = delta_time
+
+            if drone_id not in self.drone_visual_zones:
+                self.drone_visual_zones[drone_id] = (
+                    drone.path[0].name
+                )
+                self.drone_move_queues[drone_id] = []
+
+            while remaining_time > 0:
+                active_move = self.drone_active_moves.get(drone_id)
+
+                if active_move is not None:
+                    origin, destination, duration, elapsed = (
+                        active_move
+                    )
+
+                    step = min(
+                        remaining_time,
+                        duration - elapsed
+                    )
+
+                    elapsed += step
+                    remaining_time -= step
+
+                    if elapsed >= duration:
+                        self.drone_visual_zones[drone_id] = (
+                            destination
+                        )
+
+                        self.drone_active_moves.pop(
+                            drone_id,
+                            None
+                        )
+
+                        self.drone_visual_wait_times[drone_id] = (
+                            self.zone_wait_duration
+                        )
+                    else:
+                        self.drone_active_moves[drone_id] = (
+                            origin,
+                            destination,
+                            duration,
+                            elapsed
+                        )
+                        break
+
+                elif self.drone_visual_wait_times.get(
+                    drone_id,
+                    0.0
+                ) > 0:
+                    wait_remaining = (
+                        self.drone_visual_wait_times[drone_id]
+                    )
+
+                    step = min(remaining_time, wait_remaining)
+
+                    wait_remaining -= step
+                    remaining_time -= step
+
+                    if wait_remaining <= 0:
+                        self.drone_visual_wait_times.pop(
+                            drone_id,
+                            None
+                        )
+                    else:
+                        self.drone_visual_wait_times[drone_id] = (
+                            wait_remaining
+                        )
+                        break
+
+                else:
+                    queue = self.drone_move_queues.get(
+                        drone_id,
+                        []
+                    )
+
+                    if not queue:
+                        break
+
+                    origin, destination, duration = queue.pop(0)
+
+                    visual_origin = self.drone_visual_zones[
+                        drone_id
+                    ]
+
+                    self.drone_active_moves[drone_id] = (
+                        visual_origin,
+                        destination,
+                        duration,
+                        0.0
+                    )
 
     def draw_connections(
         self,
@@ -63,6 +219,7 @@ class Renderer:
                 position,
                 34
             )
+
             pygame.draw.circle(
                 self.screen,
                 color,
@@ -99,41 +256,53 @@ class Renderer:
                 )
             )
 
+    def interpolate_position(
+        self,
+        start: tuple[int, int],
+        end: tuple[int, int],
+        progress: float
+    ) -> tuple[int, int]:
+        """Calculate an interpolated position between two points."""
+        progress = max(0.0, min(progress, 1.0))
+
+        x = round(start[0] + (end[0] - start[0]) * progress)
+        y = round(start[1] + (end[1] - start[1]) * progress)
+
+        return x, y
+
     def draw_drones(
         self,
         drones: list[Drone],
-        positions: dict[str, tuple[int, int]],
-        turn_progress: float
+        positions: dict[str, tuple[int, int]]
     ) -> None:
-        """Draw drones at their current visual positions."""
+        """Draw drones using their independent visual states."""
         for drone in drones:
-            if drone.is_in_transit:
-                current = drone.path[drone.zone_index]
-                next_zone = drone.path[drone.zone_index + 1]
+            drone_id = drone.drone_id
 
-                start = positions[current.name]
-                end = positions[next_zone.name]
+            active_move = self.drone_active_moves.get(drone_id)
 
-                duration = (
-                    2 if next_zone.zone_type == "restricted" else 1
+            if active_move is not None:
+                origin, destination, duration, elapsed = (
+                    active_move
                 )
 
-                completed = duration - drone.transit_remaining
+                start = positions[origin]
+                end = positions[destination]
 
-                progress = (
-                    completed + turn_progress
-                ) / duration
+                progress = elapsed / duration
 
-                progress = min(progress, 1.0)
-
-                x = round(start[0] + (end[0] - start[0]) * progress)
-                y = round(start[1] + (end[1] - start[1]) * progress)
-
+                x, y = self.interpolate_position(
+                    start,
+                    end,
+                    progress
+                )
             else:
-                if drone.current_zone is None:
-                    continue
+                zone_name = self.drone_visual_zones.get(
+                    drone_id,
+                    drone.path[0].name
+                )
 
-                x, y = positions[drone.current_zone.name]
+                x, y = positions[zone_name]
 
             pygame.draw.circle(
                 self.screen,
@@ -237,7 +406,6 @@ class Renderer:
         zones: dict[str, Zone],
         connections: list[Connection],
         drones: list[Drone],
-        turn_progress: float,
         turn: int,
         paused: bool
     ) -> None:
@@ -248,5 +416,5 @@ class Renderer:
 
         self.draw_connections(connections, positions)
         self.draw_zones(zones, positions)
-        self.draw_drones(drones, positions, turn_progress)
+        self.draw_drones(drones, positions)
         self.draw_hud(drones, turn, paused)
