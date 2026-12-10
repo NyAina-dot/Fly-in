@@ -1,3 +1,5 @@
+import os
+os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
 import pygame
 from .renderer import Renderer
 from .models import Zone, Connection, Drone
@@ -15,6 +17,7 @@ class Display:
         simulation: Simulation
     ) -> None:
         pygame.init()
+        pygame.display.set_caption("Fly-in")
 
         self.width = 1700
         self.height = 900
