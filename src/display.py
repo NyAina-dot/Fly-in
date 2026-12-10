@@ -1,5 +1,5 @@
-import os
-os.environ["PYGAME_HIDE_SUPPORT_PROMPT"] = "1"
+"""Manage the graphical simulation display."""
+
 import pygame
 from .renderer import Renderer
 from .models import Zone, Connection, Drone
@@ -16,11 +16,12 @@ class Display:
         drones: list[Drone],
         simulation: Simulation
     ) -> None:
+        """Initialize the window and simulation display state."""
         pygame.init()
         pygame.display.set_caption("Fly-in")
 
         self.width = 1700
-        self.height = 900
+        self.height = 800
 
         self.screen = pygame.display.set_mode(
             (self.width, self.height)
@@ -42,7 +43,6 @@ class Display:
 
         self.turn_interval = 1.5
         self.elapsed_time = 0.0
-        self.display_turn = 0
 
     def update_simulation(self, delta_time: float) -> None:
         """Update visual animations and advance the simulation."""
@@ -50,14 +50,6 @@ class Display:
             self.drones,
             delta_time
         )
-
-        if self.renderer.has_pending_animations():
-            self.display_turn = max(
-                0,
-                self.simulation.turn - 1
-            )
-        else:
-            self.display_turn = self.simulation.turn
 
         if self.simulation.all_drones_arrived:
             return
@@ -112,7 +104,7 @@ class Display:
                 self.zones,
                 self.connections,
                 self.drones,
-                self.display_turn,
+                self.simulation.turn,
                 self.paused,
             )
 
@@ -122,10 +114,16 @@ class Display:
 
     def restart_simulation(self) -> None:
         """Restart the simulation from the beginning."""
+        start_hub = self.simulation.start_hub
+        end_hub = self.simulation.end_hub
+
+        if start_hub is None or end_hub is None:
+            raise RuntimeError("Simulation hubs are not initialized")
+
         self.simulation.initialize(
             self.simulation.nb_drones,
-            self.simulation.start_hub,
-            self.simulation.end_hub
+            start_hub,
+            end_hub
         )
 
         self.drones = self.simulation.drones

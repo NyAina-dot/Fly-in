@@ -1,14 +1,19 @@
+"""Coordinate drone movements and simulation turns."""
+
 from .models import Drone, Zone, Connection, MoveProposal
 from .parsing import MapParser
 from .pathfinding import Pathfinding
 
 
 class Simulation:
+    """Run the turn-based drone simulation."""
+
     def __init__(
         self,
         parser: MapParser,
         pathfinder: Pathfinding
     ) -> None:
+        """Initialize simulation state from a parsed map."""
         self.zones: dict[str, Zone] = parser.zones
         self.connections: list[Connection] = parser.connections
         self.drones: list[Drone] = []
@@ -22,6 +27,7 @@ class Simulation:
         nb_drones: int,
         path: list[Zone]
     ) -> list[Drone]:
+        """Create drones that all follow the same path."""
         return self.create_drones_from_paths(
             nb_drones,
             [path]
@@ -32,6 +38,7 @@ class Simulation:
         nb_drones: int,
         paths: list[list[Zone]]
     ) -> list[Drone]:
+        """Create drones and distribute them across available paths."""
         for i in range(nb_drones):
             drone_id = f"drone_{i + 1}"
             path = paths[i % len(paths)]
@@ -42,10 +49,12 @@ class Simulation:
 
     @property
     def all_drones_arrived(self) -> bool:
+        """Whether every drone has reached its destination."""
         return all(drone.has_arrived for drone in self.drones)
 
     @property
     def has_drones_in_transit(self) -> bool:
+        """Whether at least one drone is on a connection."""
         for drone in self.drones:
             if drone.is_in_transit:
                 return True
@@ -58,6 +67,7 @@ class Simulation:
         start: Zone,
         end: Zone
     ) -> None:
+        """Reset the simulation and create drones for the selected route."""
         self.nb_drones = nb_drones
         self.start_hub = start
         self.end_hub = end
@@ -78,6 +88,7 @@ class Simulation:
         self.create_drones_from_paths(nb_drones, paths)
 
     def get_next_zone(self, drone: Drone) -> Zone | None:
+        """Return the next zone for a drone that can move."""
         if drone.has_arrived or drone.is_in_transit:
             return None
 
@@ -86,6 +97,7 @@ class Simulation:
     def create_move_proposal(
         self, drone: Drone
     ) -> MoveProposal | None:
+        """Create a move proposal if the drone can enter its next zone."""
         if drone.has_arrived or drone.is_in_transit:
             return None
 
@@ -106,27 +118,30 @@ class Simulation:
         self,
         connection: Connection
     ) -> int:
+        """Count drones currently occupying a connection."""
         count = 0
-        
+
         for drone in self.drones:
             if drone.current_connection == connection:
                 count = count + 1
-                
+
         return count
 
     def count_drones_in_zone(self, zone: Zone) -> int:
+        """Count drones currently occupying a zone."""
         count = 0
-        
+
         for drone in self.drones:
             if drone.current_zone == zone:
                 count += 1
-                
+
         return count
 
     def select_accepted_proposals(
         self,
         proposals: list[MoveProposal]
     ) -> list[MoveProposal]:
+        """Select the largest valid subset of proposed moves."""
         filtered_proposals = self.filter_connection_conflicts(
             proposals
         )
@@ -141,10 +156,12 @@ class Simulation:
     def apply_accepted_proposals(
         self, proposals: list[MoveProposal]
     ) -> None:
+        """Start the transits for all accepted proposals."""
         for proposal in proposals:
             proposal.drone.start_transit(proposal.connection)
 
     def advance_transits(self) -> list[Drone]:
+        """Advance active transits and return drones that have arrived."""
         arrived_drones: list[Drone] = []
 
         for drone in self.drones:
@@ -197,6 +214,7 @@ class Simulation:
         self,
         zone: Zone
     ) -> int:
+        """Count in-transit drones that have reserved a zone."""
         count = 0
 
         for drone in self.drones:
@@ -215,6 +233,7 @@ class Simulation:
         self,
         proposals: list[MoveProposal]
     ) -> bool:
+        """Check whether all proposals respect capacities."""
         for connection in {
             proposal.connection for proposal in proposals
         }:
@@ -264,6 +283,7 @@ class Simulation:
         accepted_proposals: list[MoveProposal],
         best_proposals: list[MoveProposal]
     ) -> list[MoveProposal]:
+        """Search for the largest feasible set of move proposals."""
         remaining = len(proposals) - index
         max_possible = len(accepted_proposals) + remaining
 
@@ -310,6 +330,7 @@ class Simulation:
         self,
         show_output: bool = False
     ) -> list[MoveProposal]:
+        """Advance one turn and return the accepted move proposals."""
         if self.all_drones_arrived:
             return []
 
@@ -331,32 +352,40 @@ class Simulation:
         self.apply_accepted_proposals(accepted_proposals)
 
         if show_output:
-            movements = []
-
-            for proposal in accepted_proposals:
-                drone_id = proposal.drone.drone_id.removeprefix("drone_")
-
-                if proposal.destination.zone_type == "restricted":
-                    connection_name = (
-                        f"{proposal.origin.name}-"
-                        f"{proposal.destination.name}"
-                    )
-                    movements.append(f"D{drone_id}-{connection_name}")
-                else:
-                    movements.append(
-                        f"D{drone_id}-{proposal.destination.name}"
-                    )
-
-            print(" ".join(movements))
+            print(self.format_turn_output(accepted_proposals))
 
         self.turn += 1
 
         return accepted_proposals
 
+    def format_turn_output(
+        self,
+        proposals: list[MoveProposal]
+    ) -> str:
+        """Format accepted proposals for one turn."""
+        movements = []
+
+        for proposal in proposals:
+            drone_id = proposal.drone.drone_id.removeprefix("drone_")
+
+            if proposal.destination.zone_type == "restricted":
+                connection_name = (
+                    f"{proposal.origin.name}-"
+                    f"{proposal.destination.name}"
+                )
+                movements.append(f"D{drone_id}-{connection_name}")
+            else:
+                movements.append(
+                    f"D{drone_id}-{proposal.destination.name}"
+                )
+
+        return " ".join(movements)
+
     def group_proposals_by_connection(
         self,
         proposals: list[MoveProposal]
     ) -> dict[Connection, list[MoveProposal]]:
+        """Group proposed moves by the connection they use."""
         grouped: dict[Connection, list[MoveProposal]] = {}
 
         for proposal in proposals:
@@ -367,9 +396,10 @@ class Simulation:
         return grouped
 
     def get_connection_conflicts(
-    self,
+        self,
         proposals: list[MoveProposal]
     ) -> dict[Connection, list[MoveProposal]]:
+        """Return connections whose proposals exceed available capacity."""
         conflicts: dict[Connection, list[MoveProposal]] = {}
 
         grouped = self.group_proposals_by_connection(proposals)
@@ -389,6 +419,7 @@ class Simulation:
         self,
         proposals: list[MoveProposal]
     ) -> list[MoveProposal]:
+        """Remove proposals that exceed connection capacity."""
         conflicts = self.get_connection_conflicts(proposals)
         filtered: list[MoveProposal] = []
         kept_by_connection: dict[Connection, int] = {}
@@ -424,6 +455,7 @@ class Simulation:
         index: int,
         accepted_proposals: list[MoveProposal]
     ) -> bool:
+        """Check whether remaining proposals can still form a valid set."""
         for connection in {
             proposal.connection for proposal in accepted_proposals
         }:
@@ -478,6 +510,7 @@ class Simulation:
         return True
 
     def run_simulation(self) -> None:
+        """Run turns until all drones arrive or progress is blocked."""
         while not self.all_drones_arrived:
             had_drones_in_transit = self.has_drones_in_transit
 

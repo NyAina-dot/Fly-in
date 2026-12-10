@@ -1,9 +1,14 @@
+"""Parse command-line arguments and simulation map files."""
+
 import argparse
 from .models import Zone, Connection
 
 
 class ArgumentsParser:
+    """Parse command-line options for the application."""
+
     def parse_args(self) -> argparse.Namespace:
+        """Return the parsed command-line arguments."""
         parser = argparse.ArgumentParser(
             description="Fly-in - Drone Simulation",
         )
@@ -17,10 +22,13 @@ class ArgumentsParser:
 
 
 class MapParser:
+    """Parse and validate the map file format."""
+
     def __init__(
         self,
         file_path: str,
     ) -> None:
+        """Initialize an empty parser for a map file."""
         self.file_path = file_path
         self.nb_drones: int | None = None
         self.start_hub: Zone | None = None
@@ -29,10 +37,12 @@ class MapParser:
         self.connections: list[Connection] = []
 
     def load_map_file(self) -> str:
+        """Read and return the map file contents."""
         with open(self.file_path, "r", encoding="utf-8") as file:
             return file.read()
 
     def parse_map(self, data: str) -> None:
+        """Parse map instructions and populate zones and connections."""
         has_instruction = False
 
         for line_number, line in enumerate(data.splitlines(), start=1):
@@ -76,6 +86,7 @@ class MapParser:
         line: str,
         line_number: int
     ) -> None:
+        """Parse and validate the drone-count instruction."""
         if self.nb_drones is not None:
             raise ValueError(f"Line {line_number}: duplicate nb_drones")
 
@@ -100,6 +111,7 @@ class MapParser:
         line_number: int,
         zone_type: str
     ) -> None:
+        """Parse a zone declaration and add it to the map."""
         if self.nb_drones is None:
             raise ValueError(
                 f"Line {line_number}: nb_drones must be defined before zones"
@@ -181,6 +193,7 @@ class MapParser:
         line: str,
         line_number: int
     ) -> None:
+        """Parse a connection declaration and attach it to both zones."""
         if self.nb_drones is None:
             raise ValueError(
                 f"Line {line_number}: Missing nb_drones instruction"
@@ -312,14 +325,16 @@ class MapParser:
 
                 if not value.isascii() or not value.isdigit():
                     raise ValueError(
-                        f"Line {line_number}: max_drones must be a positive integer"
+                        f"Line {line_number}: max_drones must be a positive "
+                        "integer"
                     )
 
                 max_drones = int(value)
 
                 if max_drones <= 0:
                     raise ValueError(
-                        f"Line {line_number}: max_drones must be greater than zero"
+                        f"Line {line_number}: max_drones must be greater "
+                        "than zero"
                     )
 
                 metadata_dict[key] = max_drones
@@ -378,14 +393,16 @@ class MapParser:
 
         if not value.isascii() or not value.isdigit():
             raise ValueError(
-                f"Line {line_number}: max_link_capacity must be a positive integer"
+                f"Line {line_number}: max_link_capacity must be a positive "
+                "integer"
             )
 
         max_link_capacity = int(value)
 
         if max_link_capacity <= 0:
             raise ValueError(
-                f"Line {line_number}: max_link_capacity must be greater than zero"
+                f"Line {line_number}: max_link_capacity must be greater "
+                "than zero"
             )
 
         return max_link_capacity

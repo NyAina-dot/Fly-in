@@ -1,6 +1,8 @@
+"""Draw the map, drones, and simulation HUD."""
+
 import pygame
-from .models import Zone, Connection, Drone
-from .simulation import MoveProposal
+
+from .models import Zone, Connection, Drone, MoveProposal
 
 
 class Renderer:
@@ -20,6 +22,7 @@ class Renderer:
     CONNECTION_COLOR = (120, 120, 135)
 
     def __init__(self, screen: pygame.Surface) -> None:
+        """Initialize renderer state for a Pygame surface."""
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 16)
 
@@ -46,7 +49,8 @@ class Renderer:
     def get_color(self, color: str) -> tuple[int, int, int]:
         """Return the RGB color corresponding to a color name."""
         try:
-            return pygame.Color(color).r, pygame.Color(color).g, pygame.Color(color).b
+            parsed_color = pygame.Color(color)
+            return parsed_color.r, parsed_color.g, parsed_color.b
         except ValueError:
             return self.COLORS["gray"]
 
@@ -76,6 +80,8 @@ class Renderer:
 
             if proposal.destination.zone_type == "restricted":
                 duration *= 2
+
+            duration -= self.zone_wait_duration
 
             if drone_id not in self.drone_move_queues:
                 self.drone_move_queues[drone_id] = []
@@ -310,7 +316,7 @@ class Renderer:
                 self.screen,
                 drone.color,
                 (x, y),
-                16
+                20
             )
 
             label = self.font.render(
