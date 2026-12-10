@@ -42,6 +42,7 @@ class Display:
 
         self.turn_interval = 1.5
         self.elapsed_time = 0.0
+        self.display_turn = 0
 
     def update_simulation(self, delta_time: float) -> None:
         """Update visual animations and advance the simulation."""
@@ -49,6 +50,14 @@ class Display:
             self.drones,
             delta_time
         )
+
+        if self.renderer.has_pending_animations():
+            self.display_turn = max(
+                0,
+                self.simulation.turn - 1
+            )
+        else:
+            self.display_turn = self.simulation.turn
 
         if self.simulation.all_drones_arrived:
             return
@@ -103,7 +112,7 @@ class Display:
                 self.zones,
                 self.connections,
                 self.drones,
-                self.simulation.turn,
+                self.display_turn,
                 self.paused,
             )
 

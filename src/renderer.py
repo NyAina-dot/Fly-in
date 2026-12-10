@@ -403,6 +403,17 @@ class Renderer:
 
         return positions
 
+    def has_pending_animations(self) -> bool:
+        """Check whether any visual animation is still pending."""
+        return bool(
+            self.drone_active_moves
+            or self.drone_visual_wait_times
+            or any(
+                queue
+                for queue in self.drone_move_queues.values()
+            )
+        )
+
     def render_map(
         self,
         zones: dict[str, Zone],
