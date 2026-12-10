@@ -22,9 +22,19 @@ class Simulation:
         nb_drones: int,
         path: list[Zone]
     ) -> list[Drone]:
+        return self.create_drones_from_paths(
+            nb_drones,
+            [path]
+        )
 
+    def create_drones_from_paths(
+        self,
+        nb_drones: int,
+        paths: list[list[Zone]]
+    ) -> list[Drone]:
         for i in range(nb_drones):
             drone_id = f"drone_{i + 1}"
+            path = paths[i % len(paths)]
             drone = Drone(drone_id, path.copy())
             self.drones.append(drone)
 
@@ -54,14 +64,18 @@ class Simulation:
         self.drones.clear()
         self.turn = 0
 
-        path = self.pathfinder.dijkstra(start, end, self.zones)
+        paths = self.pathfinder.dijkstra_all_paths(
+            start,
+            end,
+            self.zones
+        )
 
-        if path is None:
+        if not paths:
             raise ValueError(
                 "No path found between start and end zones"
             )
 
-        self.create_drones(nb_drones, path)
+        self.create_drones_from_paths(nb_drones, paths)
 
     def get_next_zone(self, drone: Drone) -> Zone | None:
         if drone.has_arrived or drone.is_in_transit:
@@ -100,23 +114,6 @@ class Simulation:
                 
         return count
 
-    def can_use_connection(
-        self,
-        connection: Connection,
-        proposals: list[MoveProposal]
-    ) -> bool:
-        current_usage = self.count_drones_on_connection(connection)
-        proposed_usage = 0
-
-        for proposal in proposals:
-            if proposal.connection == connection:
-                proposed_usage = proposed_usage + 1
-
-        return (
-            current_usage + proposed_usage
-            < connection.capacity
-        )
-
     def count_drones_in_zone(self, zone: Zone) -> int:
         count = 0
         
@@ -125,52 +122,6 @@ class Simulation:
                 count += 1
                 
         return count
-
-    def can_use_zone(
-        self,
-        zone: Zone,
-        accepted_proposals: list[MoveProposal]
-    ) -> bool:
-        if zone == self.end_hub:
-            return True
-        current_usage = self.count_drones_in_zone(zone)
-        reserved = self.count_reserved_drones_in_zone(zone)
-
-        arrivals = 0
-        departures = 0
-
-        for proposal in accepted_proposals:
-            if proposal.destination == zone:
-                arrivals += 1
-
-            if proposal.origin == zone:
-                departures += 1
-
-        final_usage = (
-            current_usage
-            - departures
-            + arrivals
-            + reserved
-        )
-
-        return final_usage <= zone.capacity
-
-    def can_accept_proposal(
-        self,
-        proposal: MoveProposal,
-        accepted_proposals: list[MoveProposal]
-    ) -> bool:
-        proposals = accepted_proposals + [proposal]
-        return (
-            self.can_use_connection(
-                proposal.connection,
-                accepted_proposals
-            )
-            and self.can_use_zone(
-                proposal.destination,
-                proposals
-            )
-        )
 
     def select_accepted_proposals(
         self,
@@ -364,6 +315,9 @@ class Simulation:
 
         self.advance_transits()
 
+        if self.all_drones_arrived:
+            return []
+
         proposals: list[MoveProposal] = []
 
         for drone in self.drones:
@@ -428,39 +382,6 @@ class Simulation:
 
             if len(connection_proposals) > available_capacity:
                 conflicts[connection] = connection_proposals
-
-        return conflicts
-
-    def group_proposals_by_destination(
-        self,
-        proposals: list[MoveProposal]
-    ) -> dict[Zone, list[MoveProposal]]:
-        grouped: dict[Zone, list[MoveProposal]] = {}
-
-        for proposal in proposals:
-            if proposal.destination not in grouped:
-                grouped[proposal.destination] = []
-            grouped[proposal.destination].append(proposal)
-
-        return grouped
-
-    def get_destination_conflicts(
-        self,
-        proposals: list[MoveProposal]
-    ) -> dict[Zone, list[MoveProposal]]:
-        conflicts: dict[Zone, list[MoveProposal]] = {}
-
-        grouped = self.group_proposals_by_destination(proposals)
-
-        for zone, zone_proposals in grouped.items():
-            available_capacity = (
-                zone.capacity
-                - self.count_drones_in_zone(zone)
-                - self.count_reserved_drones_in_zone(zone)
-            )
-
-            if len(zone_proposals) > available_capacity:
-                conflicts[zone] = zone_proposals
 
         return conflicts
 

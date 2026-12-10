@@ -47,9 +47,6 @@ class Display:
             delta_time
         )
 
-        if self.simulation is None:
-            return
-
         if self.simulation.all_drones_arrived:
             return
 
@@ -105,7 +102,6 @@ class Display:
                 self.drones,
                 self.simulation.turn,
                 self.paused,
-                self.simulation.end_hub
             )
 
             pygame.display.flip()

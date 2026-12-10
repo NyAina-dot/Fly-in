@@ -45,7 +45,10 @@ class Renderer:
 
     def get_color(self, color: str) -> tuple[int, int, int]:
         """Return the RGB color corresponding to a color name."""
-        return self.COLORS.get(color.lower(), self.COLORS["gray"])
+        try:
+            return pygame.Color(color).r, pygame.Color(color).g, pygame.Color(color).b
+        except ValueError:
+            return self.COLORS["gray"]
 
     def reset_visual_state(self, drones: list[Drone]) -> None:
         """Reset all visual states to the initial drone positions."""
@@ -205,18 +208,12 @@ class Renderer:
     def draw_zones(
         self,
         zones: dict[str, Zone],
-        positions: dict[str, tuple[int, int]],
-        end_hub: Zone
+        positions: dict[str, tuple[int, int]]
     ) -> None:
         """Draw zones and their names."""
         for zone in zones.values():
             position = positions[zone.name]
-
-            color = (
-                self.COLORS["green"]
-                if zone.name == end_hub.name
-                else self.get_color(zone.color)
-            )
+            color = self.get_color(zone.color)
 
             pygame.draw.circle(
                 self.screen,
@@ -412,8 +409,7 @@ class Renderer:
         connections: list[Connection],
         drones: list[Drone],
         turn: int,
-        paused: bool,
-        end_hub: Zone
+        paused: bool
     ) -> None:
         """Render the complete simulation map."""
         self.screen.fill(self.BACKGROUND)
@@ -421,6 +417,6 @@ class Renderer:
         positions = self.calculate_positions(zones)
 
         self.draw_connections(connections, positions)
-        self.draw_zones(zones, positions, end_hub)
+        self.draw_zones(zones, positions)
         self.draw_drones(drones, positions)
         self.draw_hud(drones, turn, paused)
