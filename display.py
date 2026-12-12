@@ -1,9 +1,9 @@
 """Manage the graphical simulation display."""
 
 import pygame
-from .renderer import Renderer
-from .models import Zone, Connection, Drone
-from .simulation import Simulation
+from renderer import Renderer
+from models import Zone, Connection, Drone
+from simulation import Simulation
 
 
 class Display:

@@ -1,7 +1,7 @@
 """Parse command-line arguments and simulation map files."""
 
 import argparse
-from .models import Zone, Connection
+from models import Zone, Connection
 
 
 class ArgumentsParser:

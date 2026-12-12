@@ -1,8 +1,8 @@
 """Coordinate drone movements and simulation turns."""
 
-from .models import Drone, Zone, Connection, MoveProposal
-from .parsing import MapParser
-from .pathfinding import Pathfinding
+from models import Drone, Zone, Connection, MoveProposal
+from parsing import MapParser
+from pathfinding import Pathfinding
 
 
 class Simulation:

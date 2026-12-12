@@ -1,6 +1,6 @@
 """Find shortest drone routes through the map."""
 
-from .models import Zone
+from models import Zone
 
 
 class Pathfinding:

@@ -2,7 +2,7 @@
 
 import pygame
 
-from .models import Zone, Connection, Drone, MoveProposal
+from models import Zone, Connection, Drone, MoveProposal
 
 
 class Renderer:

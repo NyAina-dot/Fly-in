@@ -2,10 +2,11 @@
 
 from contextlib import redirect_stdout
 from io import StringIO
-from .parsing import ArgumentsParser, MapParser
-from .pathfinding import Pathfinding
-from .simulation import Simulation
-from .display import Display
+
+from parsing import ArgumentsParser, MapParser
+from pathfinding import Pathfinding
+from simulation import Simulation
+from display import Display
 
 
 def main() -> None:
@@ -39,9 +40,9 @@ def main() -> None:
             parser.end_hub
         )
 
-        print(f"Map: {map_path}")
+        print(f"\nMap: {map_path}")
         print(f"Number of drones: {len(simulation.drones)}")
-        print("\nStarting simulation...")
+        print("\nStarting simulation...\n")
 
         turn_output = StringIO()
         with redirect_stdout(turn_output):
@@ -50,16 +51,11 @@ def main() -> None:
 
         if simulation.all_drones_arrived:
             print(
-                f"\nSimulation completed in "
+                f"\nAll drones arrived in "
                 f"{simulation.turn} turns."
             )
         else:
             print(f"\nSimulation stopped at turn {simulation.turn}.")
-
-        print(
-            f"All drones arrived: "
-            f"{simulation.all_drones_arrived}"
-        )
 
         simulation.initialize(
             parser.nb_drones,
