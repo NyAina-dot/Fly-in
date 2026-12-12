@@ -18,13 +18,36 @@ class Renderer:
         "gray": (149, 165, 166),
     }
 
-    BACKGROUND = (25, 25, 35)
+    BACKGROUND = (18, 25, 39)
     CONNECTION_COLOR = (120, 120, 135)
+    HUD_WIDTH = 320
+    HUD_BACKGROUND = (18, 25, 39)
+    HUD_CARD = (29, 39, 57)
+    HUD_BORDER = (48, 62, 82)
+    HUD_TEXT = (235, 241, 249)
+    HUD_MUTED = (151, 166, 185)
+    HUD_ACCENT = (80, 205, 170)
 
     def __init__(self, screen: pygame.Surface) -> None:
         """Initialize renderer state for a Pygame surface."""
         self.screen = screen
         self.font = pygame.font.SysFont("Arial", 16)
+        self.hud_title_font = pygame.font.SysFont(
+            "Arial",
+            23,
+            bold=True
+        )
+        self.hud_value_font = pygame.font.SysFont(
+            "Arial",
+            34,
+            bold=True
+        )
+        self.hud_body_font = pygame.font.SysFont(
+            "Arial",
+            16,
+            bold=True
+        )
+        self.hud_small_font = pygame.font.SysFont("Arial", 13)
 
         self.pan_x = 0
         self.pan_y = 0
@@ -330,45 +353,201 @@ class Renderer:
                 label.get_rect(center=(x, y))
             )
 
+    def _draw_hud_text(
+        self,
+        text: str,
+        position: tuple[int, int],
+        color: tuple[int, int, int],
+        font: pygame.font.Font
+    ) -> None:
+        """Draw a HUD label using the requested font and color."""
+        label = font.render(text, True, color)
+        self.screen.blit(label, position)
+
     def draw_hud(
         self,
         drones: list[Drone],
         turn: int,
         paused: bool
     ) -> None:
-        """Draw simulation information and controls."""
+        """Draw the full-height simulation panel."""
         arrived = sum(drone.has_arrived for drone in drones)
         total = len(drones)
+        status = "COMPLETED" if arrived == total else (
+            "PAUSED" if paused else "RUNNING"
+        )
+        status_color = {
+            "RUNNING": (71, 151, 235),
+            "PAUSED": (238, 171, 67),
+            "COMPLETED": self.HUD_ACCENT,
+        }[status]
 
-        if arrived == total:
-            status = "COMPLETED"
-        elif paused:
-            status = "PAUSED"
-        else:
-            status = "RUNNING"
+        screen_width, screen_height = self.screen.get_size()
+        panel_width = min(self.HUD_WIDTH, screen_width)
+        panel_x = screen_width - panel_width
+        x = panel_x + 24
+        content_width = panel_width - 48
 
-        texts = [
-            f"Turn: {turn}",
-            f"Drones arrived: {arrived}/{total}",
-            f"Status: {status}",
-            "",
-            "CONTROLS",
-            "SPACE: Pause / Resume",
-            "R: Restart",
-            "ARROWS: Move camera",
-        ]
+        pygame.draw.rect(
+            self.screen,
+            self.HUD_BACKGROUND,
+            (panel_x, 0, panel_width, screen_height)
+        )
+        pygame.draw.line(
+            self.screen,
+            self.HUD_BORDER,
+            (panel_x, 0),
+            (panel_x, screen_height),
+            2
+        )
+        pygame.draw.circle(self.screen, self.HUD_ACCENT, (x + 7, 37), 7)
+        self._draw_hud_text(
+            "FLY-IN", (x + 22, 23),
+            self.HUD_TEXT,
+            self.hud_title_font
+        )
+        self._draw_hud_text(
+            "DRONE SIMULATION", (x, 57),
+            self.HUD_MUTED,
+            self.hud_small_font
+        )
+        pygame.draw.line(
+            self.screen,
+            self.HUD_BORDER,
+            (x, 86),
+            (x + content_width, 86)
+        )
 
-        for index, text in enumerate(texts):
-            label = self.font.render(
-                text,
+        pygame.draw.rect(
+            self.screen,
+            self.HUD_CARD,
+            (x, 108, content_width, 76),
+            border_radius=12
+        )
+        pygame.draw.circle(self.screen, status_color, (x + 19, 146), 5)
+        self._draw_hud_text(
+            "SIMULATION STATUS", (x + 32, 121),
+            self.HUD_MUTED,
+            self.hud_small_font
+        )
+        self._draw_hud_text(
+            status, (x + 32, 143),
+            status_color,
+            self.hud_body_font
+        )
+
+        metrics_y = 200
+        pygame.draw.rect(
+            self.screen,
+            self.HUD_CARD,
+            (x, metrics_y, content_width, 112),
+            border_radius=12
+        )
+        divider_x = x + content_width // 2
+        pygame.draw.line(
+            self.screen,
+            self.HUD_BORDER,
+            (divider_x, metrics_y + 16),
+            (divider_x, metrics_y + 96)
+        )
+        metrics = (
+            (x + 14, "CURRENT TURN", str(turn), self.hud_value_font),
+            (
+                divider_x + 14,
+                "DRONES ARRIVED",
+                f"{arrived}/{total}",
+                self.hud_body_font
+            ),
+        )
+        for metric_x, label, value, font in metrics:
+            self._draw_hud_text(
+                label, (metric_x, metrics_y + 15),
+                self.HUD_MUTED,
+                self.hud_small_font
+            )
+            self._draw_hud_text(
+                value, (metric_x, metrics_y + 48),
+                self.HUD_TEXT,
+                font
+            )
+
+        progress = arrived / total if total else 0.0
+        progress_y = 334
+        self._draw_hud_text(
+            "FLEET PROGRESS", (x, progress_y),
+            self.HUD_MUTED,
+            self.hud_small_font
+        )
+        progress_text = self.hud_small_font.render(
+            f"{progress:.0%}",
+            True,
+            self.HUD_TEXT
+        )
+        self.screen.blit(
+            progress_text,
+            (x + content_width - progress_text.get_width(), progress_y)
+        )
+        progress_rect = pygame.Rect(x, progress_y + 25, content_width, 8)
+        pygame.draw.rect(
+            self.screen,
+            self.HUD_CARD,
+            progress_rect,
+            border_radius=4
+        )
+        if progress:
+            pygame.draw.rect(
+                self.screen,
+                self.HUD_ACCENT,
+                (x, progress_rect.y, round(content_width * progress), 8),
+                border_radius=4
+            )
+
+        controls_y = 409
+        self._draw_hud_text(
+            "CONTROLS", (x, controls_y),
+            self.HUD_MUTED,
+            self.hud_small_font
+        )
+        controls = (
+            ("SPACE", "Pause / Resume"),
+            ("R", "Restart"),
+            ("ARROWS", "Move camera"),
+            ("Q", "Quit"),
+        )
+        for index, (key, action) in enumerate(controls):
+            row_y = controls_y + 34 + index * 43
+            key_label = self.hud_small_font.render(
+                key,
                 True,
-                (255, 255, 255)
+                self.HUD_TEXT
+            )
+            key_width = key_label.get_width() + 18
+            key_rect = pygame.Rect(x, row_y, key_width, 28)
+            pygame.draw.rect(
+                self.screen,
+                self.HUD_CARD,
+                key_rect,
+                border_radius=7
+            )
+            self.screen.blit(key_label, (key_rect.x + 9, row_y + 6))
+            self._draw_hud_text(
+                action, (key_rect.right + 10, row_y + 6),
+                self.HUD_TEXT,
+                self.hud_small_font
             )
 
-            self.screen.blit(
-                label,
-                (20, 20 + index * 25)
-            )
+        footer_y = screen_height - 45
+        pygame.draw.line(
+            self.screen,
+            self.HUD_BORDER,
+            (x, footer_y - 10),
+            (x + content_width, footer_y - 10)
+        )
+        self._draw_hud_text(
+            "LIVE VISUALIZATION", (x, footer_y),
+            self.HUD_MUTED,
+            self.hud_small_font
+        )
 
     def calculate_positions(
         self,
@@ -385,7 +564,14 @@ class Renderer:
         min_y = min(coord[1] for coord in coords)
         max_y = max(coord[1] for coord in coords)
 
-        center_x = self.screen.get_width() // 2
+        graph_width = max(
+            1,
+            self.screen.get_width() - min(
+                self.HUD_WIDTH,
+                self.screen.get_width()
+            )
+        )
+        center_x = graph_width // 2
         center_y = self.screen.get_height() // 2
 
         map_center_x = (min_x + max_x) / 2
@@ -432,8 +618,20 @@ class Renderer:
         self.screen.fill(self.BACKGROUND)
 
         positions = self.calculate_positions(zones)
+        screen_width, screen_height = self.screen.get_size()
+        graph_width = max(
+            1,
+            screen_width - min(self.HUD_WIDTH, screen_width)
+        )
+        previous_clip = self.screen.get_clip()
+        self.screen.set_clip(
+            pygame.Rect(0, 0, graph_width, screen_height)
+        )
+        try:
+            self.draw_connections(connections, positions)
+            self.draw_zones(zones, positions)
+            self.draw_drones(drones, positions)
+        finally:
+            self.screen.set_clip(previous_clip)
 
-        self.draw_connections(connections, positions)
-        self.draw_zones(zones, positions)
-        self.draw_drones(drones, positions)
         self.draw_hud(drones, turn, paused)

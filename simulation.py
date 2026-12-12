@@ -362,22 +362,35 @@ class Simulation:
         self,
         proposals: list[MoveProposal]
     ) -> str:
-        """Format accepted proposals for one turn."""
+        """Format accepted moves and restricted-zone transits for one turn."""
         movements = []
+        proposals_by_drone = {
+            proposal.drone.drone_id: proposal
+            for proposal in proposals
+        }
 
-        for proposal in proposals:
-            drone_id = proposal.drone.drone_id.removeprefix("drone_")
+        for drone in self.drones:
+            drone_id = drone.drone_id.removeprefix("drone_")
+            proposal = proposals_by_drone.get(drone.drone_id)
 
-            if proposal.destination.zone_type == "restricted":
+            if proposal is not None:
+                if proposal.destination.zone_type != "restricted":
+                    movements.append(
+                        f"D{drone_id}-{proposal.destination.name}"
+                    )
+                    continue
                 connection_name = (
                     f"{proposal.origin.name}-"
                     f"{proposal.destination.name}"
                 )
                 movements.append(f"D{drone_id}-{connection_name}")
-            else:
-                movements.append(
-                    f"D{drone_id}-{proposal.destination.name}"
-                )
+            elif drone.is_in_transit:
+                destination = drone.path[drone.zone_index + 1]
+                if destination.zone_type == "restricted":
+                    origin = drone.path[drone.zone_index]
+                    movements.append(
+                        f"D{drone_id}-{origin.name}-{destination.name}"
+                    )
 
         return " ".join(movements)
 

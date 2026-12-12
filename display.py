@@ -82,6 +82,9 @@ class Display:
                     elif event.key == pygame.K_r:
                         self.restart_simulation()
 
+                    elif event.key == pygame.K_q:
+                        self.running = False
+
             keys = pygame.key.get_pressed()
             speed = 25
 

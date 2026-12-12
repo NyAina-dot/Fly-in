@@ -50,6 +50,7 @@ The graphical window then replays the simulation.
 
 - `SPACE`: pause or resume the animation
 - `R`: restart the visual simulation
+- `Q`: quit the application
 - Arrow keys: pan the map
 - Close the window to exit
 
@@ -115,8 +116,9 @@ optimal schedule across the entire simulation.
 
 Each terminal line represents a simulation turn. A movement to a normal,
 priority, or end zone is printed as `D<ID>-<destination>`. A movement toward a
-restricted zone is printed as `D<ID>-<origin>-<destination>`. Drones that do
-not move are omitted.
+restricted zone is printed as `D<ID>-<origin>-<destination>`. While a drone
+remains in transit toward a restricted zone, its connection is printed again
+on each turn. Drones that are neither moving nor in such transit are omitted.
 
 The Pygame view shows the zone graph, zone names and capacities, and drones
 moving along connections. Movement durations correspond to the simulation's
